@@ -1,0 +1,115 @@
+services:
+  airflow-db:
+    image: postgres:18
+    container_name: sada_airflow_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${AIRFLOW_DB_USER}
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD}
+      POSTGRES_DB: ${AIRFLOW_DB_NAME}
+    volumes:
+      - airflow_db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AIRFLOW_DB_USER} -d ${AIRFLOW_DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sada_net
+
+  pagila-postgres:
+    image: pgvector/pgvector:pg18
+    container_name: sada_pagila_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PAGILA_DB_USER}
+      POSTGRES_PASSWORD: ${PAGILA_DB_PASSWORD}
+      POSTGRES_DB: ${PAGILA_DB_NAME}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pagila_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PAGILA_DB_USER} -d ${PAGILA_DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - sada_net
+
+  sakila-mysql:
+    image: mysql:8.4
+    container_name: sada_sakila_mysql
+    restart: unless-stopped
+    # Sakila creates triggers; with binlog enabled a non-SUPER user needs this flag
+    command: --log-bin-trust-function-creators=1
+    environment:
+      MYSQL_ROOT_PASSWORD: ${SAKILA_MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${SAKILA_DB_NAME}
+      MYSQL_USER: ${SAKILA_DB_USER}
+      MYSQL_PASSWORD: ${SAKILA_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - sakila_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - sada_net
+
+  airflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sada_airflow:3.4.1
+    container_name: sada_airflow
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+      pagila-postgres:
+        condition: service_healthy
+      sakila-mysql:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER}:${AIRFLOW_DB_PASSWORD}@airflow-db:5432/${AIRFLOW_DB_NAME}
+
+      # Permanent login (SimpleAuthManager)
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "admin:admin"   # username:role
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/auth/passwords.json
+
+      # Fixed secrets so sessions/tokens/encrypted connections survive restarts
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
+      AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET}
+      AIRFLOW__API__SECRET_KEY: ${AIRFLOW_API_SECRET}
+
+      # Connections (URL-encode special characters in passwords!)
+      AIRFLOW_CONN_PAGILA_POSTGRES: postgresql://${PAGILA_DB_USER}:${PAGILA_DB_PASSWORD}@pagila-postgres:5432/${PAGILA_DB_NAME}
+      AIRFLOW_CONN_SAKILA_MYSQL: mysql://${SAKILA_DB_USER}:${SAKILA_DB_PASSWORD}@sakila-mysql:3306/${SAKILA_DB_NAME}
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/sql:/opt/airflow/sql:ro
+      - ./airflow/auth:/opt/airflow/auth          # directory mount, not :ro
+      - airflow_logs:/opt/airflow/logs
+    ports:
+      - "127.0.0.1:8080:8080"
+    command: standalone
+    networks:
+      - sada_net
+
+volumes:
+  airflow_db_data:
+  pagila_data:
+  sakila_data:
+  airflow_logs:
+
+networks:
+  sada_net:
+    driver: bridge
