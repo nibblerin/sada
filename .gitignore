@@ -16,3 +16,5 @@ dbt/dbt_packages/
 *.pem
 *.p8
 profiles.yml
+
+airflow/auth/passwords.json
