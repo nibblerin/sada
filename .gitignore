@@ -18,3 +18,10 @@ dbt/dbt_packages/
 profiles.yml
 
 airflow/auth/passwords.json
+.snowflake_keys
+questions.txt
+logs/
+pagila_analytics/target/
+pagila_analytics/dbt_packages/
+pagila_analytics/logs/
+pagila_analytics/
