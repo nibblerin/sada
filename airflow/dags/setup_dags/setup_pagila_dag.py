@@ -4,7 +4,7 @@ from pathlib import Path
 import pendulum
 from airflow.sdk import dag, task
 from airflow.providers.postgres.hooks.postgres import PostgresHook
-from utils.db_setup_helpers import run_sql_file, assert_table_not_empty
+from setup_dags.utils.db_setup_helpers import run_sql_file, assert_table_not_empty
 
 logger = logging.getLogger(__name__)
 
