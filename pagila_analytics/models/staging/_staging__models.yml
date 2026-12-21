@@ -1,0 +1,197 @@
+version: 2
+
+models:
+  - name: stg_film
+    description: Cleaned films. One row per film.
+    columns:
+      - name: film_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: title
+        data_tests: [not_null]
+      - name: rating
+        description: MPAA rating.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['G', 'PG', 'PG-13', 'R', 'NC-17']
+              config:
+                severity: warn
+      - name: rental_rate
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+
+  - name: stg_actor
+    description: Cleaned actors. One row per actor.
+    columns:
+      - name: actor_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+
+  - name: stg_category
+    description: Film categories. One row per category.
+    columns:
+      - name: category_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: category_name
+        data_tests: [not_null]
+
+  - name: stg_film_actor
+    description: Link between films and actors. One row per (film, actor).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [film_id, actor_id]
+    columns:
+      - name: film_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_film')
+                field: film_id
+      - name: actor_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_actor')
+                field: actor_id
+
+  - name: stg_film_category
+    description: Link between films and categories. One row per (film, category).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [film_id, category_id]
+    columns:
+      - name: film_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_film')
+                field: film_id
+      - name: category_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_category')
+                field: category_id
+
+  - name: stg_inventory
+    description: Film copies per store. One row per copy.
+    columns:
+      - name: inventory_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: film_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_film')
+                field: film_id
+
+  - name: stg_rental
+    description: Rentals. One row per rental; returned_at is null while the film is out.
+    columns:
+      - name: rental_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: rented_at
+        data_tests: [not_null]
+      - name: inventory_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_inventory')
+                field: inventory_id
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customer')
+                field: customer_id
+
+  - name: stg_payment
+    description: Payments. One row per payment.
+    columns:
+      - name: payment_id
+        description: Payment identifier (the source primary key is payment_date + payment_id).
+        data_tests: [unique, not_null]
+      - name: rental_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_rental')
+                field: rental_id
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customer')
+                field: customer_id
+      - name: amount
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+
+  - name: stg_customer
+    description: >
+      Customers with every source column kept (active, activebool, uuid, ...).
+      The rule "active = customer.active = 1" is applied in int_customer_enriched.
+    columns:
+      - name: customer_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: address_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_address')
+                field: address_id
+      - name: active
+        description: Legacy integer flag, 1 = active (Stage 1 definition of an active customer).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+              config:
+                severity: warn
+
+  - name: stg_address
+    description: Addresses. Empty strings are turned into nulls.
+    columns:
+      - name: address_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: city_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_city')
+                field: city_id
+
+  - name: stg_city
+    description: Cities.
+    columns:
+      - name: city_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: country_id
+        data_tests:
+          - not_null

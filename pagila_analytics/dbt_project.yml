@@ -1,0 +1,44 @@
+name: 'pagila_analytics'
+version: '1.0.0'
+profile: 'pagila_analytics'
+require-dbt-version: ">=1.10.0"
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+vars:
+  raw_database: RAW 
+  raw_pagila_schema: PAGILA            
+  top_actors_limit: 10                 
+  top_children_actors_limit: 3        
+  children_category_name: Children    
+  city_name_prefix: a                  
+  city_name_contains: "-"             
+  dim_date_max_days: 10000             
+
+
+models:
+  pagila_analytics:
+    +persist_docs:
+      relation: true
+      columns: true
+    staging:
+      +materialized: view
+      +schema: staging
+    intermediate:
+      +materialized: ephemeral
+      +schema: intermediate
+    marts:
+      +materialized: table
+      +schema: marts
+    analytics:
+      +materialized: table
+      +schema: analytics
