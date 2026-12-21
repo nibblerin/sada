@@ -1,0 +1,120 @@
+version: 2
+
+models:
+  - name: dim_film
+    description: >
+      Film dimension. A film can have several categories, so category_names lists them and
+      primary_category_name is the alphabetically first one.
+    columns:
+      - name: film_key
+        description: Surrogate key.
+        data_tests: [unique, not_null]
+      - name: film_id
+        description: Natural key from the source.
+        data_tests: [unique, not_null]
+      - name: category_names
+        description: All categories of the film, sorted, comma separated.
+
+  - name: dim_actor
+    description: Actor dimension.
+    columns:
+      - name: actor_key
+        description: Surrogate key.
+        data_tests: [unique, not_null]
+      - name: actor_id
+        data_tests: [unique, not_null]
+
+  - name: dim_customer
+    description: Customer dimension with location (address, district, city).
+    columns:
+      - name: customer_key
+        description: Surrogate key.
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: is_active
+        description: True when the source column customer.active = 1.
+
+  - name: dim_date
+    description: Calendar dimension. Covers whole years from the first to the last date in the data.
+    columns:
+      - name: date_key
+        description: Integer key in the form YYYYMMDD.
+        data_tests: [unique, not_null]
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: fact_rental
+    description: One row per rental.
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('stg_rental')
+    columns:
+      - name: rental_id
+        data_tests: [unique, not_null]
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: film_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_film')
+                field: film_key
+      - name: rental_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: return_date_key
+        description: Null while the rental is not returned.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+
+  - name: fact_revenue
+    description: One row per payment.
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('stg_payment')
+    columns:
+      - name: payment_id
+        data_tests: [unique, not_null]
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: film_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_film')
+                field: film_key
+      - name: payment_date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: amount
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0

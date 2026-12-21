@@ -1,0 +1,39 @@
+version: 2
+
+sources:
+  - name: pagila
+    description: >
+      Pagila sample database replicated from Postgres to Snowflake by Airbyte.
+      Airbyte adds _airbyte_extracted_at (time of the sync), used here for freshness
+    database: "{{ var('raw_database') }}"
+    schema: "{{ var('raw_pagila_schema') }}"
+    config:
+      loaded_at_field: _airbyte_extracted_at
+      freshness:
+        warn_after: {count: 24, period: hour}
+        error_after: {count: 7, period: day} #i loaded data long before dbt so the freshness threshold is low
+    tables:
+      - name: actor
+        description: Actors.
+      - name: address
+        description: Street addresses of customers, staff and stores.
+      - name: category
+        description: Film categories (genres).
+      - name: city
+        description: Cities.
+      - name: customer
+        description: Customers of the rental stores.
+      - name: film
+        description: Films available for rental.
+      - name: film_actor
+        description: Many-to-many link between films and actors.
+      - name: film_category
+        description: Many-to-many link between films and categories.
+      - name: inventory
+        description: Physical copies of films held by each store.
+      - name: payment
+        description: >
+          Payments. Postgres stores this table partitioned by month (payment_pYYYY_MM);
+          only the parent table is declared here
+      - name: rental
+        description: Rentals of inventory copies by customers.

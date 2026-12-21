@@ -1,0 +1,68 @@
+version: 2
+
+models:
+  - name: int_film_actor_bridge
+    description: One row per (film, actor) with surrogate keys. Only links whose film and actor exist.
+    columns:
+      - name: film_actor_key
+        data_tests: [unique, not_null]
+      - name: film_key
+        data_tests: [not_null]
+      - name: actor_key
+        data_tests: [not_null]
+
+  - name: int_rental_facts
+    description: >
+      One row per rental with film, store, rental hours, lateness and payments attached.
+      rental_hours and is_late are null while a rental is not returned.
+    columns:
+      - name: rental_id
+        data_tests: [unique, not_null]
+      - name: film_id
+        description: Film of the rented inventory copy.
+        data_tests: [not_null]
+      - name: rental_hours
+        description: Hours between rented_at and returned_at.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: is_late
+        description: True when rental_hours exceeds the film's allowed rental days.
+
+  - name: int_customer_enriched
+    description: One row per customer with address and city attached.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: city_name
+        data_tests: [not_null]
+      - name: is_active
+        description: True when customer.active = 1.
+        data_tests: [not_null]
+
+unit_tests:
+  - name: int_rental_facts_hours_lateness_and_payments
+    description: Checks hours, lateness and payment totals, including a rental that is not returned.
+    model: int_rental_facts
+    given:
+      - input: ref('stg_rental')
+        rows:
+          - {rental_id: 1, customer_id: 10, inventory_id: 100, staff_id: 1, rented_at: '2022-03-01 10:00:00', returned_at: '2022-03-03 10:00:00'}
+          - {rental_id: 2, customer_id: 10, inventory_id: 100, staff_id: 1, rented_at: '2022-03-01 10:00:00', returned_at: '2022-03-10 10:00:00'}
+          - {rental_id: 3, customer_id: 10, inventory_id: 100, staff_id: 1, rented_at: '2022-03-01 10:00:00', returned_at: null}
+      - input: ref('stg_inventory')
+        rows:
+          - {inventory_id: 100, film_id: 1, store_id: 1}
+      - input: ref('stg_film')
+        rows:
+          - {film_id: 1, rental_duration_days: 3}
+      - input: ref('stg_payment')
+        rows:
+          - {payment_id: 1, rental_id: 1, amount: 2.99}
+          - {payment_id: 2, rental_id: 1, amount: 1.00}
+    expect:
+      rows:
+        - {rental_id: 1, is_returned: true,  rental_hours: 48.00,  is_late: false, payment_count: 2, amount_paid: 3.99}
+        - {rental_id: 2, is_returned: true,  rental_hours: 216.00, is_late: true,  payment_count: 0, amount_paid: 0}
+        - {rental_id: 3, is_returned: false, rental_hours: null,   is_late: null,  payment_count: 0, amount_paid: 0}
