@@ -1,0 +1,88 @@
+version: 2
+
+models:
+  - name: film_category_distribution
+    description: Stage 1 
+    columns:
+      - name: category
+        data_tests: [unique, not_null]
+      - name: movie_count
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+
+  - name: top_rented_actors
+    description: Stage 1 
+    data_tests:
+      - dbt_utils.at_least_one:
+          arguments:
+            column_name: actor_id
+    columns:
+      - name: actor_id
+        data_tests: [unique, not_null]
+      - name: rental_num
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+
+  - name: highest_revenue_category
+    description: Stage 1 
+    data_tests:
+      - dbt_utils.at_least_one:
+          arguments:
+            column_name: category
+    columns:
+      - name: total_sales
+        data_tests: [not_null]
+
+  - name: films_not_in_inventory
+    description: Stage 1 
+    columns:
+      - name: film_id
+        data_tests: [unique, not_null]
+
+  - name: top_children_actors
+    description: >
+      Stage 1 #5. Actors with the most movies in the category set by var children_category_name
+      (top N = var top_children_actors_limit, ties kept).
+    data_tests:
+      - dbt_utils.at_least_one:
+          arguments:
+            column_name: actor_id
+    columns:
+      - name: actor_id
+        data_tests: [unique, not_null]
+
+  - name: customer_distribution_by_city
+    description: Stage 1
+    columns:
+      - name: city_id
+        data_tests: [unique, not_null]
+      - name: active_users
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+      - name: inactive_users
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+
+  - name: category_rental_hours_analysis
+    description: >
+      Stage 1 #7. For each city that starts with var city_name_prefix, and each city that contains
+      var city_name_contains, the category with the most total rental hours (ties kept).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [city_id, city_group, category]
+    columns:
+      - name: total_hours
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0

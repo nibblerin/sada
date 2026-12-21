@@ -81,22 +81,19 @@ services:
       AIRFLOW__CORE__LOAD_EXAMPLES: "False"
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER}:${AIRFLOW_DB_PASSWORD}@airflow-db:5432/${AIRFLOW_DB_NAME}
 
-      # Permanent login (SimpleAuthManager)
-      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "admin:admin"   # username:role
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: ${AIRFLOW_AUTH_USERS}
       AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/auth/passwords.json
 
-      # Fixed secrets so sessions/tokens/encrypted connections survive restarts
       AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
       AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET}
       AIRFLOW__API__SECRET_KEY: ${AIRFLOW_API_SECRET}
 
-      # Connections (URL-encode special characters in passwords!)
       AIRFLOW_CONN_PAGILA_POSTGRES: postgresql://${PAGILA_DB_USER}:${PAGILA_DB_PASSWORD}@pagila-postgres:5432/${PAGILA_DB_NAME}
       AIRFLOW_CONN_SAKILA_MYSQL: mysql://${SAKILA_DB_USER}:${SAKILA_DB_PASSWORD}@sakila-mysql:3306/${SAKILA_DB_NAME}
     volumes:
       - ./airflow/dags:/opt/airflow/dags
       - ./airflow/sql:/opt/airflow/sql:ro
-      - ./airflow/auth:/opt/airflow/auth          # directory mount, not :ro
+      - ./airflow/auth:/opt/airflow/auth          
       - airflow_logs:/opt/airflow/logs
     ports:
       - "127.0.0.1:8080:8080"
